@@ -90,21 +90,21 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
     <!-- Metric Dashboard (KPI 數據看板) -->
     <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-5">
-      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm">
-        <span class="text-xs text-slate-400 font-medium">總庫存</span>
-        <div class="mt-1 flex items-baseline justify-between">
-          <span id="metricTotal" class="text-2xl font-black text-white">0</span>
-          <span class="text-[10px] text-slate-500">則</span>
-        </div>
-      </div>
-      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-amber-500/50 transition" onclick="quickFilterStatus('未發布')">
+      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-emerald-500/50 transition" onclick="quickFilterStatus('未發布')">
         <span class="text-xs text-emerald-400 font-medium flex items-center gap-1">✨ 待挑選 (未發布)</span>
         <div class="mt-1 flex items-baseline justify-between">
           <span id="metricUnpublished" class="text-2xl font-black text-emerald-400">0</span>
-          <span class="text-[10px] text-emerald-500/60">可寫</span>
+          <span class="text-[10px] text-emerald-500/60">新鮮</span>
         </div>
       </div>
-      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-slate-700 transition" onclick="quickFilterStatus('已發布')">
+      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-amber-500/50 transition" onclick="quickFilterStatus('已標記')">
+        <span class="text-xs text-amber-400 font-medium flex items-center gap-1">⭐ 已標記 (精選)</span>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="metricMarked" class="text-2xl font-black text-amber-400">0</span>
+          <span class="text-[10px] text-amber-500/60">保留</span>
+        </div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-blue-500/50 transition" onclick="quickFilterStatus('已發布')">
         <span class="text-xs text-blue-400 font-medium flex items-center gap-1">✔️ 已發布 (已使用)</span>
         <div class="mt-1 flex items-baseline justify-between">
           <span id="metricPublished" class="text-2xl font-black text-blue-400">0</span>
@@ -112,10 +112,10 @@
         </div>
       </div>
       <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-sm cursor-pointer hover:border-rose-900/50 transition" onclick="quickFilterStatus('封存')">
-        <span class="text-xs text-rose-400 font-medium flex items-center gap-1">🧊 冷宮 (封存)</span>
+        <span class="text-xs text-rose-400 font-medium flex items-center gap-1">🧊 冷宮 (封存區)</span>
         <div class="mt-1 flex items-baseline justify-between">
-          <span id="metricArchived" class="text-2xl font-black text-rose-400">0</span>
-          <span class="text-[10px] text-rose-500/60">已收起</span>
+          <span id="metricArchived" class="text-2xl font-black text-rose-400">-</span>
+          <span class="text-[10px] text-rose-500/60">點此檢視</span>
         </div>
       </div>
     </section>
@@ -159,9 +159,10 @@
           <!-- 狀態篩選：預設為未發布 -->
           <select id="statusFilter" onchange="handleStatusFilter(this.value)" class="bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500 transition font-semibold">
             <option value="未發布" selected>✨ 待挑選 (未發布)</option>
-            <option value="封存">🧊 冷宮 (封存)</option>
+            <option value="已標記">⭐ 已標記 (精選)</option>
             <option value="已發布">✔️ 已發布 (已使用)</option>
-            <option value="ALL">📋 全部狀態文章</option>
+            <option value="封存">🧊 冷宮 (封存區)</option>
+            <option value="ALL">📋 主庫全部文章</option>
           </select>
           <span id="lastSyncTime" class="text-[11px] text-slate-500 font-mono whitespace-nowrap hidden sm:inline">讀取中...</span>
         </div>
@@ -178,7 +179,7 @@
     <!-- Loading State -->
     <div id="loadingState" class="py-20 text-center">
       <div class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-amber-400 mb-3"></div>
-      <p class="text-sm text-slate-400">正在讀取試算表資料庫...</p>
+      <p id="loadingMsg" class="text-sm text-slate-400">正在讀取試算表資料庫...</p>
     </div>
 
     <!-- Cards Grid -->
@@ -199,8 +200,9 @@
   <script>
     const SPREADSHEET_ID = '1KU6fOsUmD9tJ2cAcRv9KbuzObNwazRBhXqITz2nfMJc';
     const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`;
-    const SHEET_NAME = '社群發想靈感庫';
-    const STORAGE_KEY = 'leibo_ideas_sheet_cache_v15';
+    const MAIN_SHEET_NAME = '社群發想靈感庫';
+    const ARCHIVE_SHEET_NAME = '冷宮封存區';
+    const STORAGE_KEY = 'leibo_ideas_sheet_cache_v16';
 
     // 磊伯專屬寫文對話網址
     const SPARK_CHAT_URL = 'https://gemini.google.com/app/396a6770419a0d8e?hl=zh-TW';
@@ -208,7 +210,10 @@
     // 磊伯專屬 GAS 狀態回寫 API 網址
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbybLf0jymB1a8qbLQ7QMcY2YS4CWD9NW2zNhqR6nkWzGbrDs_CoW9aB-QUNNLCB-3VB4g/exec';
 
-    let ideas = [];
+    let ideas = [];          // 主工作表資料
+    let archivedIdeas = [];  // 冷宮封存區資料（按需載入）
+    let archiveLoaded = false;
+
     let currentCategory = 'ALL';
     let currentStatus = '未發布';
     let currentSource = 'ALL';
@@ -250,102 +255,123 @@
       fetchSheetData(ideas.length === 0);
     });
 
+    function parseGvizRows(rows, defaultStatus = '未發布') {
+      if (!rows || rows.length === 0) return [];
+      return rows.map((row, index) => {
+        const getVal = (colIndex) => {
+          if (!row.c || !row.c[colIndex]) return '';
+          const cell = row.c[colIndex];
+          return (cell.f || cell.v !== null ? String(cell.v || cell.f) : '').trim();
+        };
+
+        const id = getVal(0) || String(index + 1);
+        const title = getVal(3);
+
+        if (!title || title === '議題名稱' || id.toUpperCase() === 'ID') {
+          return null;
+        }
+
+        let dateVal = getVal(1);
+        if (dateVal.startsWith('Date(')) {
+          const parts = dateVal.match(/\d+/g);
+          if (parts && parts.length >= 3) {
+            const y = parts[0];
+            const m = String(Number(parts[1]) + 1).padStart(2, '0');
+            const d = String(parts[2]).padStart(2, '0');
+            dateVal = `${y}-${m}-${d}`;
+          }
+        } else {
+          dateVal = dateVal.replace(/\//g, '-');
+        }
+
+        let rawStatus = getVal(10) || defaultStatus;
+        let normalizedStatus = defaultStatus;
+        if (rawStatus === '已發布' || rawStatus === '已發FB' || rawStatus === '已發Threads') {
+          normalizedStatus = '已發布';
+        } else if (rawStatus === '已標記' || rawStatus === '收藏' || rawStatus === 'Mark') {
+          normalizedStatus = '已標記';
+        } else if (rawStatus === '封存' || rawStatus === '冷宮') {
+          normalizedStatus = '封存';
+        } else {
+          normalizedStatus = '未發布';
+        }
+
+        return {
+          id: id,
+          date: dateVal || '2026-12-02',
+          category: getVal(2) || '重大勞資爭議',
+          title: title,
+          controversy: getVal(4) || '',
+          audience: getVal(5) || '老闆與人資避險視角',
+          hook: getVal(6) || '',
+          core: getVal(7) || '',
+          defense: getVal(8) || '',
+          cta: getVal(9) || '',
+          status: normalizedStatus,
+          note: getVal(11) || '',
+          source: getVal(12) || '對話任務'
+        };
+      }).filter(Boolean);
+    }
+
+    // 預設僅讀取主工作表，保持極速輕量
     function fetchSheetData(showLoadingIndicator = false) {
-      if (showLoadingIndicator) showLoading();
+      if (showLoadingIndicator) showLoading('正在讀取主靈感資料庫...');
 
       const syncIcon = document.getElementById('syncIcon');
       if (syncIcon) syncIcon.classList.add('animate-spin');
 
-      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(SHEET_NAME)}&t=${Date.now()}`;
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(MAIN_SHEET_NAME)}&t=${Date.now()}`;
 
       fetch(url)
         .then(res => res.text())
         .then(text => {
           const jsonText = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
           const json = JSON.parse(jsonText);
-          const rows = json.table.rows;
+          const mapped = parseGvizRows(json.table.rows, '未發布');
 
-          if (!rows || rows.length === 0) {
-            showToast('試算表內無資料');
-            hideLoading();
-            return;
-          }
-
-          const mapped = rows.map((row, index) => {
-            const getVal = (colIndex) => {
-              if (!row.c || !row.c[colIndex]) return '';
-              const cell = row.c[colIndex];
-              return (cell.f || cell.v !== null ? String(cell.v || cell.f) : '').trim();
-            };
-
-            const id = getVal(0) || String(index + 1);
-            const title = getVal(3);
-
-            // 雙重保險過濾標題列或空行
-            if (!title || title === '議題名稱' || id.toUpperCase() === 'ID') {
-              return null;
-            }
-
-            let dateVal = getVal(1);
-            if (dateVal.startsWith('Date(')) {
-              const parts = dateVal.match(/\d+/g);
-              if (parts && parts.length >= 3) {
-                const y = parts[0];
-                const m = String(Number(parts[1]) + 1).padStart(2, '0');
-                const d = String(parts[2]).padStart(2, '0');
-                dateVal = `${y}-${m}-${d}`;
-              }
-            } else {
-              dateVal = dateVal.replace(/\//g, '-');
-            }
-
-            // K 欄 (index 10) 為發布狀態
-            let rawStatus = getVal(10) || '未發布';
-            let normalizedStatus = '未發布';
-            if (rawStatus === '已發布' || rawStatus === '已發FB' || rawStatus === '已發Threads') {
-              normalizedStatus = '已發布';
-            } else if (rawStatus === '封存' || rawStatus === '冷宮') {
-              normalizedStatus = '封存';
-            } else {
-              normalizedStatus = '未發布';
-            }
-
-            return {
-              id: id,
-              date: dateVal || '2026-12-02',
-              category: getVal(2) || '重大勞資爭議',
-              title: title,
-              controversy: getVal(4) || '',
-              audience: getVal(5) || '老闆與人資避險視角',
-              hook: getVal(6) || '',
-              core: getVal(7) || '',
-              defense: getVal(8) || '',
-              cta: getVal(9) || '',
-              status: normalizedStatus,
-              note: getVal(11) || '',        // L 欄 (index 11) 為備註
-              source: getVal(12) || '對話任務' // M 欄 (index 12) 為文章來源
-            };
-          }).filter(Boolean);
-
-          // 嚴格依日期降冪排序（最新日期排在最上方）
           ideas = sortIdeasByDateDesc(mapped);
-
           persistLocal();
           hideLoading();
           renderAll();
-          showToast(`已自試算表同步 ${ideas.length} 則靈感！`);
+          showToast(`已同步主靈感庫 (${ideas.length} 則)！`);
         })
         .catch(err => {
           console.error('讀取試算表失敗：', err);
           hideLoading();
           if (ideas.length === 0) {
-            showToast('試算表讀取失敗，請確認共用權限為「知道連結者皆可查看」');
+            showToast('試算表讀取失敗，請確認網路或登入狀態');
           } else {
             showToast('雲端讀取異常，已維持本機快取');
           }
         })
         .finally(() => {
           if (syncIcon) syncIcon.classList.remove('animate-spin');
+        });
+    }
+
+    // 僅當使用者切換檢視「冷宮」時才讀取冷宮封存區分頁
+    function fetchArchiveData() {
+      showLoading('正在讀取冷宮封存區...');
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(ARCHIVE_SHEET_NAME)}&t=${Date.now()}`;
+
+      fetch(url)
+        .then(res => res.text())
+        .then(text => {
+          const jsonText = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+          const json = JSON.parse(jsonText);
+          const mapped = parseGvizRows(json.table.rows, '封存');
+          archivedIdeas = sortIdeasByDateDesc(mapped);
+          archiveLoaded = true;
+          document.getElementById('metricArchived').textContent = archivedIdeas.length;
+          hideLoading();
+          renderAll();
+        })
+        .catch(err => {
+          console.error('讀取冷宮分頁失敗：', err);
+          hideLoading();
+          showToast('冷宮分頁尚未建立或讀取異常');
+          renderAll();
         });
     }
 
@@ -380,7 +406,8 @@
       renderMetrics();
     }
 
-    function showLoading() {
+    function showLoading(msg) {
+      if (msg) document.getElementById('loadingMsg').textContent = msg;
       document.getElementById('loadingState').classList.remove('hidden');
       document.getElementById('cardsGrid').classList.add('hidden');
       document.getElementById('emptyState').classList.add('hidden');
@@ -399,10 +426,18 @@
       }
     }
 
+    function getActiveDataset() {
+      if (currentStatus === '封存') {
+        return archivedIdeas;
+      }
+      return ideas;
+    }
+
     function getFilteredIdeas() {
-      const filtered = ideas.filter(item => {
+      const basePool = getActiveDataset();
+      const filtered = basePool.filter(item => {
         if (currentCategory !== 'ALL' && item.category !== currentCategory) return false;
-        if (currentStatus !== 'ALL' && item.status !== currentStatus) return false;
+        if (currentStatus !== 'ALL' && currentStatus !== '封存' && item.status !== currentStatus) return false;
         if (currentSource !== 'ALL' && item.source !== currentSource) return false;
         if (searchQuery.trim() !== '') {
           const q = searchQuery.toLowerCase();
@@ -429,20 +464,22 @@
     }
 
     function renderMetrics() {
-      const total = ideas.length;
       const unpub = ideas.filter(i => i.status === '未發布').length;
+      const marked = ideas.filter(i => i.status === '已標記').length;
       const pub = ideas.filter(i => i.status === '已發布').length;
-      const arch = ideas.filter(i => i.status === '封存').length;
 
-      document.getElementById('metricTotal').textContent = total;
       document.getElementById('metricUnpublished').textContent = unpub;
+      document.getElementById('metricMarked').textContent = marked;
       document.getElementById('metricPublished').textContent = pub;
-      document.getElementById('metricArchived').textContent = arch;
+      if (archiveLoaded) {
+        document.getElementById('metricArchived').textContent = archivedIdeas.length;
+      }
     }
 
     function renderCategoryPills() {
       const container = document.getElementById('categoryPills');
-      const categories = ['ALL', ...new Set(ideas.map(i => i.category).filter(Boolean))];
+      const basePool = getActiveDataset();
+      const categories = ['ALL', ...new Set(basePool.map(i => i.category).filter(Boolean))];
 
       container.innerHTML = categories.map(cat => {
         const isActive = cat === currentCategory;
@@ -460,7 +497,8 @@
 
     function updateSourceDropdown() {
       const dropdown = document.getElementById('sourceFilter');
-      const sources = ['ALL', ...new Set(ideas.map(i => i.source).filter(Boolean))];
+      const basePool = getActiveDataset();
+      const sources = ['ALL', ...new Set(basePool.map(i => i.source).filter(Boolean))];
 
       dropdown.innerHTML = sources.map(src => {
         const label = src === 'ALL' ? '所有來源' : `來源: ${src}`;
@@ -486,7 +524,8 @@
       let optionsHtml = `<option value="ALL">📋 顯示當前全部文章清單 (${pool.length}則)</option>`;
       pool.forEach(item => {
         const isSelected = String(item.id) === String(selectedArticleId);
-        optionsHtml += `<option value="${item.id}" ${isSelected ? 'selected' : ''}>[${item.date}] ${item.title}</option>`;
+        const markPrefix = item.status === '已標記' ? '⭐ ' : '';
+        optionsHtml += `<option value="${item.id}" ${isSelected ? 'selected' : ''}>${markPrefix}[${item.date}] ${item.title}</option>`;
       });
 
       dropdown.innerHTML = optionsHtml;
@@ -502,7 +541,8 @@
         grid.innerHTML = '';
         emptyState.classList.remove('hidden');
         if (currentStatus === '未發布') emptyMsg.textContent = '太棒了！目前沒有待處理的未發布靈感。';
-        else if (currentStatus === '封存') emptyMsg.textContent = '冷宮空空如也，沒有被封存的素材。';
+        else if (currentStatus === '已標記') emptyMsg.textContent = '目前還沒有按 ⭐ Mark 收藏的文章。';
+        else if (currentStatus === '封存') emptyMsg.textContent = '冷宮封存區空空如也。';
         else emptyMsg.textContent = '沒有找到符合條件的靈感議題。';
         return;
       }
@@ -541,12 +581,16 @@
         }
 
         const isUnpub = item.status === '未發布';
+        const isMarked = item.status === '已標記';
         const isPub = item.status === '已發布';
         const isArch = item.status === '封存';
 
         const btnUnpubClass = isUnpub 
           ? "bg-emerald-500 text-slate-950 font-bold shadow-sm" 
           : "text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80";
+        const btnMarkedClass = isMarked 
+          ? "bg-amber-400 text-slate-950 font-bold shadow-sm" 
+          : "text-slate-400 hover:text-amber-300 hover:bg-slate-800/80";
         const btnPubClass = isPub 
           ? "bg-blue-600 text-white font-bold shadow-sm" 
           : "text-slate-400 hover:text-blue-400 hover:bg-slate-800/80";
@@ -554,12 +598,18 @@
           ? "bg-rose-600 text-white font-bold shadow-sm" 
           : "text-slate-400 hover:text-rose-400 hover:bg-slate-800/80";
 
+        const cardBorderClass = isFocusMode 
+          ? 'border-amber-500/60 shadow-2xl shadow-amber-500/5' 
+          : isMarked 
+            ? 'border-amber-500/40 hover:border-amber-400/70' 
+            : 'border-slate-800 hover:border-slate-700';
+
         return `
-          <article id="card-${item.id}" class="bg-slate-900 border ${isFocusMode ? 'border-amber-500/50 shadow-2xl shadow-amber-500/5' : 'border-slate-800 hover:border-slate-700'} rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col justify-between transition-all duration-300">
+          <article id="card-${item.id}" class="bg-slate-900 border ${cardBorderClass} rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col justify-between transition-all duration-300">
             <div>
               ${focusNavHtml}
 
-              <!-- 頂部 Meta 資訊、來源與三段式狀態膠囊 -->
+              <!-- 頂部 Meta 資訊、來源與四段式狀態膠囊 -->
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
@@ -573,15 +623,18 @@
                   ` : ''}
                 </div>
                 
-                <!-- 三段式膠囊按鈕群 -->
+                <!-- 四段式膠囊按鈕群 -->
                 <div class="inline-flex self-start sm:self-auto items-center p-0.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-medium">
                   <button onclick="updateStatusViaGas('${item.id}', '未發布')" class="px-2 py-1 rounded-lg transition ${btnUnpubClass}" title="設為待挑選">
                     ✨ 待挑
                   </button>
+                  <button onclick="updateStatusViaGas('${item.id}', '已標記')" class="px-2 py-1 rounded-lg transition ${btnMarkedClass}" title="標記保留（不會被自動清理）">
+                    ⭐ Mark
+                  </button>
                   <button onclick="updateStatusViaGas('${item.id}', '已發布')" class="px-2 py-1 rounded-lg transition ${btnPubClass}" title="設為已發布">
                     ✔️ 已發
                   </button>
-                  <button onclick="updateStatusViaGas('${item.id}', '封存')" class="px-2 py-1 rounded-lg transition ${btnArchClass}" title="打入冷宮封存">
+                  <button onclick="updateStatusViaGas('${item.id}', '封存')" class="px-2 py-1 rounded-lg transition ${btnArchClass}" title="移入冷宮封存區">
                     🧊 冷宮
                   </button>
                 </div>
@@ -589,7 +642,7 @@
 
               <!-- 議題標題 -->
               <h2 class="text-base sm:text-xl font-bold text-white mb-2 leading-snug hover:text-amber-400 transition">
-                ${item.title}
+                ${isMarked ? '<span class="text-amber-400 mr-1">⭐</span>' : ''}${item.title}
               </h2>
 
               <!-- 時事與法令爭點全文 -->
@@ -672,14 +725,18 @@
       }).join('');
     }
 
+    function findItemById(id) {
+      return ideas.find(i => String(i.id) === String(id)) || archivedIdeas.find(i => String(i.id) === String(id));
+    }
+
     function copyHook(id) {
-      const item = ideas.find(i => String(i.id) === String(id));
+      const item = findItemById(id);
       if (!item) return;
       copyText(item.hook || '', '已複製破題 Hook！');
     }
 
     function launchSparkPrompt(id, platformType) {
-      const item = ideas.find(i => String(i.id) === String(id));
+      const item = findItemById(id);
       if (!item) return;
 
       const platformName = platformType === 'FB' ? 'Facebook 專業貼文' : 'Threads 爆款串文';
@@ -706,13 +763,31 @@
     }
 
     function updateStatusViaGas(id, newStatus, silent = false) {
-      const item = ideas.find(i => String(i.id) === String(id));
+      let item = ideas.find(i => String(i.id) === String(id));
+      let fromArchive = false;
+
+      if (!item) {
+        item = archivedIdeas.find(i => String(i.id) === String(id));
+        fromArchive = true;
+      }
       if (!item) return;
 
       item.status = newStatus;
+
+      // 同步本地雙陣列（打入冷宮 vs 從冷宮救回主庫）
+      if (newStatus === '封存' && !fromArchive) {
+        ideas = ideas.filter(i => String(i.id) !== String(id));
+        archivedIdeas = sortIdeasByDateDesc([item, ...archivedIdeas]);
+      } else if (newStatus !== '封存' && fromArchive) {
+        archivedIdeas = archivedIdeas.filter(i => String(i.id) !== String(id));
+        ideas = sortIdeasByDateDesc([item, ...ideas]);
+      }
+
       persistLocal();
 
-      if (currentStatus !== 'ALL' && item.status !== currentStatus) {
+      const shouldHideCard = (currentStatus !== 'ALL' && item.status !== currentStatus) || (currentStatus === 'ALL' && newStatus === '封存');
+
+      if (shouldHideCard) {
         const el = document.getElementById(`card-${id}`);
         if (el) {
           el.classList.add('opacity-0', 'scale-95');
@@ -727,7 +802,8 @@
       }
 
       if (!silent) {
-        if (newStatus === '封存') showToast('已打入冷宮！');
+        if (newStatus === '封存') showToast('已移入冷宮封存區！');
+        else if (newStatus === '已標記') showToast('⭐ 已標記保留（不會被自動清理）！');
         else if (newStatus === '已發布') showToast('已標記為已發布！');
         else showToast('已恢復為待挑選！');
       }
@@ -754,7 +830,11 @@
       currentStatus = status;
       document.getElementById('statusFilter').value = status;
       selectedArticleId = 'ALL';
-      renderAll();
+      if (status === '封存' && !archiveLoaded) {
+        fetchArchiveData();
+      } else {
+        renderAll();
+      }
     }
 
     function handleArticleSelect(id) {
@@ -778,8 +858,11 @@
     function handleStatusFilter(status) {
       currentStatus = status;
       selectedArticleId = 'ALL';
-      updateArticleDropdown();
-      renderCards();
+      if (status === '封存' && !archiveLoaded) {
+        fetchArchiveData();
+      } else {
+        renderAll();
+      }
     }
 
     function handleSourceFilter(src) {
@@ -808,7 +891,7 @@
     }
 
     function copyFullTopic(id) {
-      const item = ideas.find(i => String(i.id) === String(id));
+      const item = findItemById(id);
       if (!item) return;
 
       const fullText = `【${item.title}】
